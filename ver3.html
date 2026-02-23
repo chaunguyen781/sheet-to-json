@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sheet to JSON</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <style>
+        .ghost {
+            opacity: 0.4;
+            background: #e0f2fe;
+            border: 2px dashed #0284c7;
+        }
+
+        .drag-item {
+            cursor: grab;
+        }
+
+        .drag-item:active {
+            cursor: grabbing;
+        }
+
+        .animate-fadeIn {
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 min-h-screen p-4 md:p-8">
+    <div class="max-w-6xl mx-auto bg-white p-6 rounded-2xl shadow-xl border border-slate-200">
+        <h1 class="text-3xl font-extrabold mb-8 text-slate-800 border-b pb-4 flex items-center">
+            Sheet to JSON Tool 🚀
+        </h1>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 bg-slate-100 p-6 rounded-xl border border-slate-200">
+            <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-slate-500 uppercase">Spreadsheet ID</label>
+                <input id="sheetId" type="text" placeholder="Dán ID từ URL của Google Sheet"
+                    class="mt-1 block w-full border border-slate-300 rounded-lg p-3 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase">Tên Sheet</label>
+                <input id="sheetName" type="text" value="Audit PDP" placeholder="Ví dụ: Trang_1"
+                    class="mt-1 block w-full border border-slate-300 rounded-lg p-3 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+            <div class="md:col-span-3">
+                <label class="block text-xs font-bold text-slate-500 uppercase">API KEY</label>
+                <input id="apiKey" type="password" placeholder="Nhập Google API Key"
+                    class="mt-1 block w-full border border-slate-300 rounded-lg p-3 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+            <button onclick="fetchHeaders()"
+                class="md:col-span-3 bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition-all shadow-lg active:transform active:scale-[0.98]">
+                1. Kết nối & Tải dữ liệu
+            </button>
+        </div>
+
+        <div id="configSection" class="hidden animate-fadeIn">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold text-slate-700">2. Cấu hình Mapping & Thứ tự</h2>
+                <button onclick="loadPreset()"
+                    class="bg-amber-100 text-amber-700 border border-amber-300 px-4 py-2 rounded-lg text-sm font-bold hover:bg-amber-200 transition">
+                    ✨ Load Cấu Hình Gợi Ý
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div>
+                    <h3 class="text-xs font-bold text-slate-500 mb-2 uppercase tracking-widest">Cột khả dụng</h3>
+                    <div id="sourceList"
+                        class="space-y-2 p-4 bg-slate-50 rounded-xl border-2 border-dotted border-slate-300 min-h-[450px]">
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-xs font-bold text-blue-600 mb-2 uppercase tracking-widest">Cấu trúc JSON đầu ra</h3>
+                    <div id="targetList"
+                        class="space-y-2 p-4 bg-blue-50 rounded-xl border-2 border-blue-200 min-h-[450px] relative">
+                        <div id="emptyHint"
+                            class="absolute inset-0 flex items-center justify-center text-slate-400 pointer-events-none">
+                            Kéo cột từ trái sang hoặc dùng Preset
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-10 bg-emerald-50 p-6 rounded-xl border border-emerald-100 shadow-sm">
+                <h2 class="text-xl font-bold mb-4 text-emerald-800 flex items-center">3. Trích xuất dữ liệu</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="md:col-span-1">
+                        <label class="block text-xs font-bold text-emerald-600 uppercase mb-1">Cột tham chiếu (Để tìm
+                            kiếm)</label>
+                        <select id="refColSelect"
+                            class="w-full border border-emerald-300 rounded-lg p-3 bg-white outline-none focus:ring-2 focus:ring-emerald-500">
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold text-emerald-600 uppercase mb-1">Giá trị tìm kiếm (Dán
+                            Link/Nội dung)</label>
+                        <div class="flex gap-2">
+                            <input id="searchValue" type="text" placeholder="Dán giá trị cần tìm..."
+                                class="flex-1 border border-emerald-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-emerald-500">
+                            <button onclick="generateJson()"
+                                class="bg-emerald-600 text-white px-8 py-3 rounded-lg hover:bg-emerald-700 transition font-bold shadow-md">Lấy
+                                JSON</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="resultSection" class="hidden mt-8 animate-fadeIn">
+            <div class="flex justify-between items-center mb-3">
+                <span class="font-bold text-slate-700 uppercase text-sm tracking-widest">JSON Output:</span>
+                <button onclick="copyToClipboard()"
+                    class="bg-slate-800 text-white px-4 py-1.5 rounded-lg text-sm hover:bg-slate-700 transition">Sao
+                    chép</button>
+            </div>
+            <pre id="jsonOutput"
+                class="bg-[#0f172a] text-sky-400 p-6 rounded-xl overflow-x-auto text-sm leading-relaxed shadow-inner border border-slate-800"></pre>
+        </div>
+    </div>
+
+    <script>
+        let sheetData = [];
+        let headers = [];
+
+        // Preset mapping: Index (0=A, 1=B,...) -> Key Name
+        const PRESETS = [
+            { index: 1, key: 'url' },             // B
+            { index: 3, key: 'productName' },     // D
+            { index: 17, key: 'mainKeyword' },     // R
+            { index: 11, key: 'anchorTextCate' },  // L
+            { index: 12, key: 'urlCate' },         // M
+            { index: 15, key: 'specifications' },  // P
+            { index: 6, key: 'content' }          // G 
+        ];
+
+        const sourceSortable = new Sortable(document.getElementById('sourceList'), {
+            group: 'shared', animation: 150, ghostClass: 'ghost'
+        });
+
+        const targetSortable = new Sortable(document.getElementById('targetList'), {
+            group: 'shared', animation: 150, ghostClass: 'ghost',
+            onAdd: (evt) => updateItemState(evt.item, true),
+            onRemove: (evt) => updateItemState(evt.item, false)
+        });
+
+        async function fetchHeaders() {
+            const sid = document.getElementById('sheetId').value;
+            const sname = document.getElementById('sheetName').value;
+            const akey = document.getElementById('apiKey').value;
+
+            if (!sid || !sname || !akey) return alert("Vui lòng điền đủ 3 thông tin trên!");
+
+            try {
+                const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sid}/values/'${sname}'!A1:Z2000?key=${akey}`);
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message);
+
+                sheetData = data.values;
+                headers = data.values[0];
+
+                renderSourceHeaders();
+                renderRefSelect();
+                document.getElementById('configSection').classList.remove('hidden');
+            } catch (e) { alert("Lỗi: " + e.message); }
+        }
+
+        function renderSourceHeaders() {
+            const container = document.getElementById('sourceList');
+            const targetContainer = document.getElementById('targetList');
+            container.innerHTML = '';
+            targetContainer.innerHTML = '<div id="emptyHint" class="absolute inset-0 flex items-center justify-center text-slate-400 pointer-events-none">Kéo cột từ trái sang hoặc dùng Preset</div>';
+
+            headers.forEach((h, i) => {
+                container.appendChild(createItem(h, i));
+            });
+        }
+
+        function renderRefSelect() {
+            const select = document.getElementById('refColSelect');
+            select.innerHTML = headers.map((h, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>Cột ${String.fromCharCode(65 + i)}: ${h || 'Trống'}</option>`).join('');
+        }
+
+        function createItem(name, index, presetKey = '') {
+            const div = document.createElement('div');
+            div.className = 'drag-item flex items-center justify-between bg-white p-3 rounded-lg border border-slate-200 shadow-sm';
+            div.dataset.index = index;
+            div.dataset.originalName = name;
+            div.innerHTML = `
+                <div class="flex items-center truncate mr-2">
+                    <span class="text-slate-300 mr-2 text-xs">☰</span>
+                    <span class="font-bold text-blue-500 mr-2 text-sm">${String.fromCharCode(65 + index)}</span>
+                    <span class="text-sm text-slate-600 truncate">${name || '(Trống)'}</span>
+                </div>
+                <div class="rename-box ${presetKey ? '' : 'hidden'}">
+                    <input type="text" class="key-name-input border border-blue-200 rounded px-2 py-1 text-xs w-32 focus:border-blue-500" placeholder="JSON Key..." value="${presetKey}">
+                </div>
+            `;
+            return div;
+        }
+
+        function updateItemState(item, isTarget) {
+            const box = item.querySelector('.rename-box');
+            const hint = document.getElementById('emptyHint');
+            isTarget ? box.classList.remove('hidden') : box.classList.add('hidden');
+
+            const targetCount = document.getElementById('targetList').querySelectorAll('.drag-item').length;
+            hint.style.display = targetCount > 0 ? 'none' : 'flex';
+        }
+
+        function loadPreset() {
+            renderSourceHeaders(); // Reset lại danh sách gốc trước
+            const sourceItems = Array.from(document.getElementById('sourceList').querySelectorAll('.drag-item'));
+            const targetList = document.getElementById('targetList');
+
+            // Duyệt qua mảng PRESETS (mảng sẽ giữ đúng thứ tự 1 -> 3 -> 17...)
+            PRESETS.forEach(config => {
+                const item = sourceItems.find(el => el.dataset.index == config.index);
+                if (item) {
+                    // Điền tên key
+                    item.querySelector('.key-name-input').value = config.key;
+                    // Cập nhật giao diện (hiện ô input)
+                    updateItemState(item, true);
+                    // Đưa vào cột bên phải
+                    targetList.appendChild(item);
+                }
+            });
+
+            document.getElementById('emptyHint').style.display = 'none';
+        }
+
+        function generateJson() {
+            const refIdx = document.getElementById('refColSelect').value;
+            const searchVal = document.getElementById('searchValue').value.trim();
+
+            // Lấy danh sách phần tử thực tế đang hiển thị ở cột bên phải
+            const targetItems = Array.from(document.getElementById('targetList').querySelectorAll('.drag-item'));
+
+            if (!searchVal) return alert("Nhập giá trị tìm kiếm!");
+            if (targetItems.length === 0) return alert("Hãy kéo cột vào bên phải!");
+
+            const rowIndex = sheetData.findIndex(row => row[refIdx] === searchVal);
+            if (rowIndex === -1) return alert("Không tìm thấy giá trị!");
+
+            const rowData = sheetData[rowIndex];
+            const obj = {};
+
+            // Duyệt qua từng item HTML để build object theo đúng thứ tự mắt thấy
+            targetItems.forEach(item => {
+                const idx = item.dataset.index;
+                const key = item.querySelector('.key-name-input').value || `field_${idx}`;
+                obj[key] = rowData[idx] || "";
+            });
+
+            document.getElementById('jsonOutput').textContent = JSON.stringify([obj], null, 2);
+            document.getElementById('resultSection').classList.remove('hidden');
+        }
+
+        function copyToClipboard() {
+            navigator.clipboard.writeText(document.getElementById('jsonOutput').textContent);
+            alert("Đã copy!");
+        }
+    </script>
+</body>
+
+</html>
